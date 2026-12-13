@@ -1,0 +1,51 @@
+[0.028s] Invoking command in '/home/cat/ros2_patrol_robot/build/LiDAR_mapping': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/lyrical DEBUGINFOD_URLS=https://debuginfod.ubuntu.com /usr/bin/cmake /home/cat/ros2_patrol_robot/src/LiDAR_mapping -DCMAKE_INSTALL_PREFIX=/home/cat/ros2_patrol_robot/install/LiDAR_mapping
+[0.488s] -- The C compiler identification is GNU 15.2.0
+[0.859s] -- The CXX compiler identification is GNU 15.2.0
+[0.882s] -- Detecting C compiler ABI info
+[1.113s] -- Detecting C compiler ABI info - done
+[1.139s] -- Check for working C compiler: /usr/bin/cc - skipped
+[1.140s] -- Detecting C compile features
+[1.141s] -- Detecting C compile features - done
+[1.174s] -- Detecting CXX compiler ABI info
+[1.447s] -- Detecting CXX compiler ABI info - done
+[1.479s] -- Check for working CXX compiler: /usr/bin/c++ - skipped
+[1.479s] -- Detecting CXX compile features
+[1.480s] -- Detecting CXX compile features - done
+[1.510s] -- Found ament_cmake: 2.8.8 (/opt/ros/lyrical/share/ament_cmake/cmake)
+[2.203s] -- Found rclcpp: 32.0.3 (/opt/ros/lyrical/share/rclcpp/cmake)
+[2.283s] -- Found rosidl_generator_c: 5.2.1 (/opt/ros/lyrical/share/rosidl_generator_c/cmake)
+[2.305s] -- Found rosidl_generator_cpp: 5.2.1 (/opt/ros/lyrical/share/rosidl_generator_cpp/cmake)
+[2.346s] -- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c
+[2.377s] -- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp
+[2.517s] -- Found rmw_implementation_cmake: 7.10.2 (/opt/ros/lyrical/share/rmw_implementation_cmake/cmake)
+[2.523s] -- Found rmw_fastrtps_cpp: 9.4.10 (/opt/ros/lyrical/share/rmw_fastrtps_cpp/cmake)
+[2.594s] -- Using RMW implementation 'rmw_fastrtps_cpp' as default
+[2.740s] -- Found ament_lint_auto: 0.20.6 (/opt/ros/lyrical/share/ament_lint_auto/cmake)
+[2.888s] WARNING: Package name "LiDAR_mapping" does not follow the naming conventions. It should start with a lower case letter and only contain lower case letters, digits, underscores, and dashes.
+[2.991s] -- Added test 'lint_cmake' to check CMake code style
+[2.994s] -- Added test 'xmllint' to check XML markup files
+[2.997s] -- Configuring done (2.9s)
+[3.009s] -- Generating done (0.0s)
+[3.046s] -- Build files have been written to: /home/cat/ros2_patrol_robot/build/LiDAR_mapping
+[3.063s] Invoked command in '/home/cat/ros2_patrol_robot/build/LiDAR_mapping' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/lyrical DEBUGINFOD_URLS=https://debuginfod.ubuntu.com /usr/bin/cmake /home/cat/ros2_patrol_robot/src/LiDAR_mapping -DCMAKE_INSTALL_PREFIX=/home/cat/ros2_patrol_robot/install/LiDAR_mapping
+[3.066s] Invoking command in '/home/cat/ros2_patrol_robot/build/LiDAR_mapping': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/lyrical DEBUGINFOD_URLS=https://debuginfod.ubuntu.com /usr/bin/cmake --build /home/cat/ros2_patrol_robot/build/LiDAR_mapping -- -j8 -l8
+[3.202s] Invoked command in '/home/cat/ros2_patrol_robot/build/LiDAR_mapping' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/lyrical DEBUGINFOD_URLS=https://debuginfod.ubuntu.com /usr/bin/cmake --build /home/cat/ros2_patrol_robot/build/LiDAR_mapping -- -j8 -l8
+[3.240s] Invoking command in '/home/cat/ros2_patrol_robot/build/LiDAR_mapping': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/lyrical DEBUGINFOD_URLS=https://debuginfod.ubuntu.com /usr/bin/cmake --install /home/cat/ros2_patrol_robot/build/LiDAR_mapping
+[3.276s] -- Install configuration: ""
+[3.276s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/ament_index/resource_index/package_run_dependencies/LiDAR_mapping
+[3.277s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/ament_index/resource_index/parent_prefix_path/LiDAR_mapping
+[3.277s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/environment/ament_prefix_path.sh
+[3.278s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/environment/ament_prefix_path.dsv
+[3.278s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/environment/path.sh
+[3.279s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/environment/path.dsv
+[3.279s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/local_setup.bash
+[3.280s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/local_setup.fish
+[3.280s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/local_setup.sh
+[3.280s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/local_setup.zsh
+[3.280s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/local_setup.dsv
+[3.280s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/package.dsv
+[3.280s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/ament_index/resource_index/packages/LiDAR_mapping
+[3.281s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/cmake/LiDAR_mappingConfig.cmake
+[3.281s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/cmake/LiDAR_mappingConfig-version.cmake
+[3.281s] -- Installing: /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping/package.xml
+[3.285s] Invoked command in '/home/cat/ros2_patrol_robot/build/LiDAR_mapping' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/lyrical DEBUGINFOD_URLS=https://debuginfod.ubuntu.com /usr/bin/cmake --install /home/cat/ros2_patrol_robot/build/LiDAR_mapping

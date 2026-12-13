@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/cat/ros2_patrol_robot/build/lidar_mapping/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

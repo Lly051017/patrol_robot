@@ -1,0 +1,30 @@
+[1.393s] Invoking command in '/home/cat/ros2_patrol_robot/src/LiDAR_mapping': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/cat/ros2_patrol_robot/build/LiDAR_mapping/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/cat/ros2_patrol_robot/install/LiDAR_mapping/lib/python3.14/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/LiDAR_mapping build --build-base /home/cat/ros2_patrol_robot/build/LiDAR_mapping/build install --record /home/cat/ros2_patrol_robot/build/LiDAR_mapping/install.log --install-scripts $base/lib/LiDAR_mapping --single-version-externally-managed install_data
+[1.796s] running egg_info
+[1.824s] creating ../../build/LiDAR_mapping/LiDAR_mapping.egg-info
+[1.824s] writing ../../build/LiDAR_mapping/LiDAR_mapping.egg-info/PKG-INFO
+[1.825s] writing dependency_links to ../../build/LiDAR_mapping/LiDAR_mapping.egg-info/dependency_links.txt
+[1.825s] writing requirements to ../../build/LiDAR_mapping/LiDAR_mapping.egg-info/requires.txt
+[1.826s] writing top-level names to ../../build/LiDAR_mapping/LiDAR_mapping.egg-info/top_level.txt
+[1.826s] writing manifest file '../../build/LiDAR_mapping/LiDAR_mapping.egg-info/SOURCES.txt'
+[1.888s] reading manifest file '../../build/LiDAR_mapping/LiDAR_mapping.egg-info/SOURCES.txt'
+[1.889s] writing manifest file '../../build/LiDAR_mapping/LiDAR_mapping.egg-info/SOURCES.txt'
+[1.889s] running build
+[1.889s] running build_py
+[1.890s] creating /home/cat/ros2_patrol_robot/build/LiDAR_mapping/build/lib/LiDAR_mapping
+[1.890s] copying LiDAR_mapping/__init__.py -> /home/cat/ros2_patrol_robot/build/LiDAR_mapping/build/lib/LiDAR_mapping
+[1.891s] copying LiDAR_mapping/py.typed -> /home/cat/ros2_patrol_robot/build/LiDAR_mapping/build/lib/LiDAR_mapping
+[1.891s] running install
+[1.899s] running install_lib
+[1.928s] creating /home/cat/ros2_patrol_robot/install/LiDAR_mapping/lib/python3.14/site-packages/LiDAR_mapping
+[1.928s] copying /home/cat/ros2_patrol_robot/build/LiDAR_mapping/build/lib/LiDAR_mapping/__init__.py -> /home/cat/ros2_patrol_robot/install/LiDAR_mapping/lib/python3.14/site-packages/LiDAR_mapping
+[1.928s] copying /home/cat/ros2_patrol_robot/build/LiDAR_mapping/build/lib/LiDAR_mapping/py.typed -> /home/cat/ros2_patrol_robot/install/LiDAR_mapping/lib/python3.14/site-packages/LiDAR_mapping
+[1.929s] byte-compiling /home/cat/ros2_patrol_robot/install/LiDAR_mapping/lib/python3.14/site-packages/LiDAR_mapping/__init__.py to __init__.cpython-314.pyc
+[1.929s] running install_data
+[1.929s] creating /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/ament_index/resource_index/packages
+[1.930s] copying resource/LiDAR_mapping -> /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/ament_index/resource_index/packages
+[1.930s] copying package.xml -> /home/cat/ros2_patrol_robot/install/LiDAR_mapping/share/LiDAR_mapping
+[1.930s] running install_egg_info
+[1.959s] Copying ../../build/LiDAR_mapping/LiDAR_mapping.egg-info to /home/cat/ros2_patrol_robot/install/LiDAR_mapping/lib/python3.14/site-packages/LiDAR_mapping-0.0.0-py3.14.egg-info
+[1.960s] running install_scripts
+[2.115s] writing list of installed files to '/home/cat/ros2_patrol_robot/build/LiDAR_mapping/install.log'
+[2.254s] Invoked command in '/home/cat/ros2_patrol_robot/src/LiDAR_mapping' returned '0': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/cat/ros2_patrol_robot/build/LiDAR_mapping/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/cat/ros2_patrol_robot/install/LiDAR_mapping/lib/python3.14/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/LiDAR_mapping build --build-base /home/cat/ros2_patrol_robot/build/LiDAR_mapping/build install --record /home/cat/ros2_patrol_robot/build/LiDAR_mapping/install.log --install-scripts $base/lib/LiDAR_mapping --single-version-externally-managed install_data

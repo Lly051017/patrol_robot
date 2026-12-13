@@ -1,9 +1,0 @@
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/uninstall.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/LiDAR_mapping_uninstall.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/test.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/edit_cache.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/rebuild_cache.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/list_install_components.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/install.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/install/local.dir
-/home/cat/ros2_patrol_robot/build/LiDAR_mapping/CMakeFiles/install/strip.dir

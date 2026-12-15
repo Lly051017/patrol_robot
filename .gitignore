@@ -1,0 +1,34 @@
+# IAR generated build output and per-machine debugger/workspace state.
+/iar/program/nor_sdram_zf_dtcm/
+/iar/program/settings/
+/iar/settings/
+
+# Local IDE/toolchain settings.
+/.vscode/iar-vsc.json
+/iar/.vscode/iar-vsc.json
+/mdk/.vscode/*.log
+/mdk/.vscode/*.log.lock
+/mdk/rt1064.uvoptx
+/mdk/*.uvguix.*
+
+# Keil generated output (keep project files such as *.uvprojx tracked).
+/mdk/Objects/
+/mdk/Listings/
+
+# Shared IAR *.ewp/*.ewd/*.ewt/*.eww and Keil *.uvprojx files are source configuration.
+# Do not ignore them: they must follow source-directory and build-setting changes.
+
+# Generated firmware, object files, dependency files, and linker listings.
+/build/
+/out/
+*.o
+*.obj
+*.d
+*.dep
+*.elf
+*.axf
+*.out
+*.hex
+*.bin
+*.map
+*.lst

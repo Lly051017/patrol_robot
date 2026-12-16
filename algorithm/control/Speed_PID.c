@@ -1,6 +1,6 @@
 #include "Speed_PID.h"
 
-/* Preserve the original standalone per-wheel tuning, not the cascade tuning. */
+/* 保留各轮原有的独立速度环参数，不使用级联速度环参数。 */
 static const Speed_PID Speed_PID_L1 = {.Kp = 2.0f, .Ki = 0.2f, .Kd = 2.0f, .target_speed = 0.0f, .Pwm_Max_Out = 8000, .integral_sum = 0.0f, .integral_limit = 10000.0f, .output_dead_zone = 0.0f,
                           .actual_speed_filt = 0.0f, .actual_speed_filt_last = 0.0f, .actual_speed_filt_p2 = 0.0f, .first_cycle = 1,
                           .zero_target_count = 0, .output_decay_rate = 80.0f, .zero_target_threshold = 0.15f};
@@ -138,7 +138,7 @@ void Speed_PID_Calculate(Speed_PID *pid, float current_speed)
     if (output >  pid->Pwm_Max_Out) { output =  pid->Pwm_Max_Out; saturated = 1; }
     if (output < -pid->Pwm_Max_Out) { output = -pid->Pwm_Max_Out; saturated = 1; }
 
-    /* Anti-windup */
+    /* 积分抗饱和 */
     if (saturated && ((output > 0 && dI > 0) || (output < 0 && dI < 0))) {
         output -= dI;
         if (output >  pid->Pwm_Max_Out) output =  pid->Pwm_Max_Out;

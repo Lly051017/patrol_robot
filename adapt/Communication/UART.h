@@ -42,12 +42,6 @@ void uart4_rx_interrupt_handler(void);
 uint16 uart4_get_rx_data(uint8 *buffer, uint16 len);
 
 /**
- * @brief  获取UART4接收FIFO中当前可用的数据长度
- * @return FIFO中未读数据的字节数
- */
-uint32 uart4_get_rx_count(void);
-
-/**
  * @brief  从UART4接收FIFO中取出 1 字节
  * @param  out  存放取出字节的指针
  * @return 1=取到一个字节 / 0=FIFO 为空
@@ -63,37 +57,9 @@ uint8 uart4_read_byte(uint8 *out);
  */
 void uart4_send_data(const uint8 *data, uint16 len);
 
-/**
- * @brief  通过UART4发送字符串
- * @param  str   以'\0'结尾的字符串
- */
-void uart4_send_string(const char *str);
-
-/**
- * @brief  通过UART4格式化输出 (独立于printf, 不经过Debug串口)
- * @note   内部使用snprintf格式化后通过UART4发送, 与debug_printf互不干扰
- *         示例: uart4_printf("speed=%.2f,angle=%.1f\n", speed, angle);
- */
-void uart4_printf(const char *fmt, ...);
-
-/*-------------------- UART4 数据处理 --------------------*/
-
-
-/**
- * @brief  解析UART4接收到的逗号分隔浮点参数
- * @param  max_count  最大解析参数个数
- * @note   解析结果存入 uart4_parameter[] 数组
- *         支持格式: "12.5,-3.7,0.0\n"
- */
-void uart4_parameter_analysis(uint16 max_count);
-
-/**
- * @brief  清空UART4接收FIFO缓冲区
- */
+uint16_t uart4_peek_data(uint8_t *buffer, uint16_t capacity);
 void uart4_clear_rx_buffer(void);
 
-/*-------------------- UART4 参数存储 (外部访问) --------------------*/
-
-extern float uart4_parameter[64];       // 解析后的参数值数组
-
-#endif // __UART_H__
+/* 通过现有 printf 调试通道向 UART1 输出。 */
+bool Board_DebugSendText(const char *text);
+#endif

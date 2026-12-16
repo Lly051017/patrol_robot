@@ -44,3 +44,15 @@ void Motor_Stop(void)
     static const int32_t zero[4] = {0};
     Motor_Apply(zero);
 }
+
+/* 底盘任务使用的运行指示和故障停机接口。 */
+void Board_ToggleControlIndicator(void)
+{
+    gpio_toggle_level(B9);
+}
+
+void Board_InhibitMotion(void)
+{
+    __disable_irq();
+    Motor_Stop();
+}

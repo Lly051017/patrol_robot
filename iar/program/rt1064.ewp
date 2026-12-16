@@ -362,11 +362,11 @@
                 <option>
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\..\..\user\inc</state>
-                    <state>$PROJ_DIR$\..\..\application</state>
-                    <state>$PROJ_DIR$\..\..\chassis</state>
+                    <state>$PROJ_DIR$\..\..\app</state>
+                    <state>$PROJ_DIR$\..\..\interface\chassis</state>
+                    <state>$PROJ_DIR$\..\..\interface\log</state>
+                    <state>$PROJ_DIR$\..\..\interface\protocol</state>
                     <state>$PROJ_DIR$\..\..\algorithm\control</state>
-                    <state>$PROJ_DIR$\..\..\algorithm\estimation</state>
-                    <state>$PROJ_DIR$\..\..\algorithm\kinematics</state>
                     <state>$PROJ_DIR$\..\..\adapt\Hardware</state>
                     <state>$PROJ_DIR$\..\..\adapt\Motion</state>
                     <state>$PROJ_DIR$\..\..\adapt\IMU</state>
@@ -1143,34 +1143,97 @@
         </settings>
     </configuration>
     <group>
-        <name>application</name>
+        <name>user</name>
         <file>
-            <name>$PROJ_DIR$\..\..\application\App_FreeRTOS.c</name>
+            <name>$PROJ_DIR$\..\..\user\src\main.c</name>
         </file>
         <file>
-            <name>$PROJ_DIR$\..\..\application\App_FreeRTOS.h</name>
-        </file>
-    </group>
-    <group>
-        <name>chassis</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\chassis\chassis.c</name>
+            <name>$PROJ_DIR$\..\..\user\src\isr.c</name>
         </file>
         <file>
-            <name>$PROJ_DIR$\..\..\chassis\chassis.h</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\chassis\chassis_internal.h</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\chassis\pulse_motion.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\chassis\pulse_motion.h</name>
+            <name>$PROJ_DIR$\..\..\user\inc\isr.h</name>
         </file>
     </group>
     <group>
-        <name>control</name>
+        <name>adapt_Hardware</name>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Hardware\Encoder.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Hardware\Encoder.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Hardware\PWM.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Hardware\PWM.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Hardware\Timer.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Hardware\Timer.h</name>
+        </file>
+    </group>
+    <group>
+        <name>adapt_Motion</name>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\drive_control.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\drive_control.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\drive_events.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\drive_events.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\mecanum_kinematics.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\mecanum_kinematics.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\Motor.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Motion\Motor.h</name>
+        </file>
+    </group>
+    <group>
+        <name>adapt_IMU</name>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\IMU\attitude.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\IMU\attitude.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\IMU\imu_driver.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\IMU\imu_driver.h</name>
+        </file>
+    </group>
+    <group>
+        <name>adapt_Communication</name>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Communication\UART.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Communication\UART.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Communication\wifi.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\adapt\Communication\wifi.h</name>
+        </file>
+    </group>
+    <group>
+        <name>algorithm_PID</name>
         <file>
             <name>$PROJ_DIR$\..\..\algorithm\control\Fuzzy_Pid.c</name>
         </file>
@@ -1197,84 +1260,45 @@
         </file>
     </group>
     <group>
-        <name>estimation</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\algorithm\estimation\attitude.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\algorithm\estimation\attitude.h</name>
-        </file>
+        <name>interface</name>
+        <group>
+            <name>chassis</name>
+            <file>
+                <name>$PROJ_DIR$\..\..\interface\chassis\chassis.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\interface\chassis\chassis.h</name>
+            </file>
+        </group>
+        <group>
+            <name>log</name>
+            <file>
+                <name>$PROJ_DIR$\..\..\interface\log\logger.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\interface\log\logger.h</name>
+            </file>
+        </group>
+        <group>
+            <name>protocol</name>
+            <file>
+                <name>$PROJ_DIR$\..\..\interface\protocol\host_frames.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\interface\protocol\host_frames.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\interface\protocol\host_io.h</name>
+            </file>
+        </group>
     </group>
     <group>
-        <name>kinematics</name>
+        <name>app</name>
         <file>
-            <name>$PROJ_DIR$\..\..\algorithm\kinematics\mecanum_kinematics.c</name>
+            <name>$PROJ_DIR$\..\..\app\app_freertos.c</name>
         </file>
         <file>
-            <name>$PROJ_DIR$\..\..\algorithm\kinematics\mecanum_kinematics.h</name>
-        </file>
-    </group>
-    <group>
-        <name>Hardware</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Hardware\Encoder.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Hardware\Encoder.h</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Hardware\PWM.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Hardware\PWM.h</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Hardware\Timer.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Hardware\Timer.h</name>
-        </file>
-    </group>
-    <group>
-        <name>Motion</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Motion\Motor.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Motion\Motor.h</name>
-        </file>
-    </group>
-    <group>
-        <name>IMU</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\IMU\imu_driver.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\IMU\imu_driver.h</name>
-        </file>
-    </group>
-    <group>
-        <name>Communication</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Communication\debug_config.h</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Communication\logger.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Communication\logger.h</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Communication\UART.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Communication\UART.h</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Communication\wifi.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\adapt\Communication\wifi.h</name>
+            <name>$PROJ_DIR$\..\..\app\app_freertos.h</name>
         </file>
     </group>
     <group>
@@ -1286,10 +1310,19 @@
             <name>$PROJ_DIR$\..\..\config\chassis_config.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\..\..\config\chassis_types.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\..\..\config\control_config.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\..\..\config\debug_config.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\..\..\config\wheel_sample.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\config\wifi_config.h</name>
         </file>
     </group>
     <group>
@@ -1968,21 +2001,6 @@
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\libraries\sdk\drives\fsl_xbarb.h</name>
-        </file>
-    </group>
-    <group>
-        <name>user_c</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\user\src\isr.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\user\src\main.c</name>
-        </file>
-    </group>
-    <group>
-        <name>user_h</name>
-        <file>
-            <name>$PROJ_DIR$\..\..\user\inc\isr.h</name>
         </file>
     </group>
     <group>

@@ -369,7 +369,7 @@ void Fuzzy_PID_Init(void);
  */
 void Fuzzy_PID_Set_Target(uint8_t id, int32_t target_pos);
 
-/* Step a single channel or all (0xff) against the last input snapshot. */
+/* 使用最近一次输入快照计算指定通道；传入 0xff 时计算全部通道。 */
 void Fuzzy_PID_Calculate(uint8_t id);
 
 /**

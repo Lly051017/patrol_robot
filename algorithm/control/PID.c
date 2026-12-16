@@ -1,6 +1,6 @@
-/* Cascaded control: one outer position step and one inner velocity step per
- * wheel. Speed units are counts in the latest 50 ms PIT window, NOT per tick.
- * ControlTask provides a coherent wheel sample before the four calculations. */
+/* 级联控制：每个车轮分别计算一次位置外环和一次速度内环。
+ * 速度量为最近 50 ms PIT 采样窗口的脉冲数，不是每个系统节拍的脉冲数。
+ * 控制任务在计算四轮前提供同一采样窗口的数据快照。 */
 #include "PID.h"
 #include "IMU660RB.h"
 

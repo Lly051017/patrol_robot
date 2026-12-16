@@ -1,94 +1,75 @@
-# Crazy-Car V2.0 架构与软件验收
+# Crazy-Car V2.0 四层软件架构
 
-2026-12-15 · RT1064 / FreeRTOS · 基线 `234f4ccebb2b225b9f41df46f51e433f6a377091`（`lly`）。开始时已有未跟踪的升级方案及已删除的竞赛测试文件，均未改动。参见[变更清单](changes.md)、[参数比对](control-baseline.md)和[实车验收清单](chassis.md)。
+当前主构建目标是 IAR 9.2 `nor_sdram_zf_dtcm`。本次变更的比较基线为仓库提交 `6694eff`；文末保留更早的历史验证数据，不将历史结果当作当前实车结论。
 
-**原车 PID 和控制参数直接使用。** 系统就绪后可提交脉冲位移及 IMU 转向，不自动运动。机械参数为零时禁用毫米位移、非零物理速度和物理速度反馈。未烧录或驱动实车。
+## 层级和调用规则
 
-## 旧版与新版
+模块归类顺序为 **adapt → PID 算法 → 接口 → app**；实际调用是 **app → 接口 → {adapt, PID 算法}**，并不表示 PID 可以访问外设，或 adapt 可以调用 PID。
 
-| 方面 | 旧版 | V2.0 |
+| 层 | 源码和职责 | 不负责 |
 |---|---|---|
-| 工程边界 | IAR 部分输入指向仓库外的逐飞库；通用头包含应用接口 | 工程相对路径只指向仓库内；显式包含所需头文件 |
-| 业务 | SBF、竞赛执行及视觉地图与驱动同工程；启动任务初始化地图，不代表所有竞赛分支都在运行 | 移除竞赛代码和工程引用，旧说明仅归档；UART4 只保留通用收发和 FIFO |
-| 应用 | 临时 Start_Task → Motor_Task、Wifi_Task；Speed_Task 创建已注释 | 调度器启动前直接创建两个应用任务，控制和通信分开，资源故障停机 |
-| 运动 | 轮目标、航向联动、桥臂输出混在电机接口；位置为脉冲 | 单一非阻塞 C API，速度/相对位移/转角/绝对航向，命令时效和反馈快照 |
-| 控制 | 控制器跨文件引用传感器和输出；位置清零与中断累加共享状态 | 四轮帧、位置软件零点、独立 IMU 采集与积分、控制任务持有 PID；原公式、限幅和节拍冻结 |
-| 诊断 | 调试分支和通信耦合，失败路径不完整 | 低优先级初始化及异步日志；控制周期、栈、堆和丢包统计；内存及栈钩子 |
+| `adapt/` | `Hardware`：时钟、串口、电机、编码器和板级 IO 的底层接入；`IMU`：传感器初始化、标定采样和积分；`Motion`：四轮驱动、麦克纳姆运动学、脉冲映射、底盘模式、命令邮箱、故障和限时；`Communication`：UART4 FIFO 和 WiFi TCP 透传。 | PID 算法、文本协议、应用决策。 |
+| `algorithm/control/` | 速度、模糊位置、位置/速度级联及 IMU 航向 PID。通过明确的测量参数接收航向，四轮编码器输入为值类型 `WheelSample`。 | 外设、姿态积分、运动学、WiFi 或任务调度。 |
+| `interface/` | `chassis/` 提供底盘控制、启动和调度接口；`log/` 管理异步日志；`protocol/` 管理 UART/TCP 接口和原有可选帧处理。 | 将帧数据解释为业务或运动命令、应用场景、任务策略。 |
+| `app/` | `app_freertos.c` 保留原有电机和 WiFi 任务及连接流程；帧解析通过接口层访问。 | 直接操作驱动、PID、SDK 或 FreeRTOS。 |
 
-设计参考（GitHub 项目与采用范围）：`wpilibsuite/allwpilib` 的车体/轮速模型与等比限速、`ros-controls/ros2_controllers` 的 mecanum 命令与反馈分离、RoboMaster Development Board C Examples 的板级分层、`PX4/PX4-Autopilot` 的模块边界、`FreeRTOS/FreeRTOS-Kernel` 的队列与任务接口。未引入这些项目的新框架、外部构建依赖或移植上游控制器；实际符号、坐标、参数以本仓库原车实现为准。保留原工程及依赖的许可声明。
+`config/` 仅放参数、开关和共享值类型；`libraries/` 为仓库已有平台库，不属于四个业务层。FreeRTOS 调用及故障钩子集中于接口层实现，任务入口仍由 FreeRTOS 执行，不建立接口对 app 的源码依赖。接口公共头不包含私有驱动或 PID 头。
 
-## 模块依赖（调用方向）
+**`user/` 是保留区，文件与逻辑不改。** IAR 的唯一启动入口是原 `user/src/main.c`，继续编译原 `user/src/isr.c` 并使用 `user/inc/isr.h`。启动入口和中断属于板级接入，不属于 `app/` 应用层。时钟、串口、电机、PWM 零输出、PID、PIT、IMU 和指示灯仍按原顺序初始化；`Init_IMU660RB()` 由接口层连接原 IMU 初始化、零偏校准和航向 PID，不改变算法。原 `FreeRTOS_SysTick.c` 保留且仍不参与 IAR 链接。历史 Keil 工程未修改。
 
 ```mermaid
 flowchart TD
-    Main[user/src/main.c] --> App[application / App_FreeRTOS]
-    Main --> Board[adapt / 板级初始化]
-    User[上层任务] --> C[chassis / Chassis API 与状态机]
-    App --> C
-    App --> Comm[adapt / Communication]
-    C -->|仅事件| Logger[adapt / Communication / logger]
-    Comm --> Logger
-    Logger -->|周期快照| C
-    C --> K[algorithm / kinematics 标准 C]
-    C --> Pulse[chassis / 内部脉冲适配]
-    Pulse --> PID[algorithm / control]
-    C --> PID
-    C --> Motor[adapt / Motion 电机输出]
-    C --> Sensors[adapt / Hardware 编码器及 IMU 驱动]
-    Sensors --> Est[algorithm / estimation]
-    PID --> Est
-    C --> Conf[config / 标定与时限]
-    PID --> Frozen[config / 时基与控制参数]
-    Est --> Frozen
-    Comm --> Lib[libraries / 逐飞及 NXP SDK]
-    Motor --> Lib
-    Sensors --> Lib
-    App --> RTOS[libraries / FreeRTOS]
-    C --> RTOS
-    Pulse --> RTOS
+    App[app：上位机协作、任务] --> Api[interface：Chassis、Host、Runtime 和日志 API]
+    Api --> Driver[adapt：外设和麦克纳姆驱动]
+    Api --> PID[algorithm：速度、位置、级联和航向 PID]
+    Driver --> SDK[仓库内板级 SDK]
+    Api --> RTOS[仓库内 FreeRTOS]
+    Startup[原 user/src/main.c：启动入口] --> App
+    Startup --> Api
+    Startup --> Driver
+    Startup --> PID
+    ISR[原 user/src/isr.c：板级中断] --> Driver
 ```
 
-- `Mecanum_BuildModel` 校验几何和尺度；正逆运动学及归一化不包含硬件或 RTOS 头。`K=(轴距+轮距)/2`，四轮顺序为左前、左后、右前、右后。轮目标为 `x-y-Kw, x+y-Kw, x+y+Kw, x-y+Kw`。正解使用四轮和、横移差及左右差分别除以 `4, 4, 4K`。速度经 `脉冲/mm × 0.05 s` 进入单环，叠加航向差速后再按同一比例限幅。
-- `Chassis_MovePulses` 直接使用两轴脉冲，`Chassis_MoveRelative` 先将毫米换算为脉冲，二者均传入旧 `Mecanum_Move(左, 前, 0)`；该函数为文件私有，旧方向适配只能由绑定的控制任务修改目标。`Pulse_GetOutput` 返回四轮带符号 PWM，不直接写硬件。速度模式绕开位置锁定。主动转向独占航向环，非零角速度不会额外叠加保持修正。
-- 采样值、命令邮箱、PID 状态、对外快照分别有明确写者。`WheelSample.total` 是 ISR 单写的无符号累计；任务只在拷贝四轮帧时暂存/恢复 PRIMASK，位置基准化不覆写 ISR。航向由 PIT 单写、独立读取，不能把两次读取视为硬件同步时间戳。保留原航向与级联控制之间的旋转、锁定和复位协作，不宣称所有算法已无状态。
+## 接口目录
 
-## 任务与数据流
-
-```mermaid
-flowchart LR
-    PIT[PIT CH0 每 50 ms] --> Sample[编码器帧和陀螺积分]
-    Sample --> Ctrl[Motor_Task 优先级 2]
-    Client[上层任务] --> Q[长度 1 速度覆盖队列]
-    Client --> Mail[离散命令邮箱]
-    Client --> Flags[独立停止及急停锁存]
-    Q --> Ctrl
-    Mail --> Ctrl
-    Flags --> Ctrl
-    Flags -->|仅急停立即清零| PWM[四路 PWM]
-    Ctrl -->|受停机锁保护的输出| PWM
-    Ctrl --> State[状态和反馈快照]
-    State --> Client
-    Ctrl --> Metrics[周期与资源统计]
-    Log[日志生产者] -->|不等待| Async[16 条定长队列]
-    Ctrl -->|状态变化，零等待| Events[16 项运动事件队列]
-    Events --> Tel[Wifi_Task 优先级 1]
-    Boot[24 项启动缓存] --> Tel
-    Async --> Tel
-    Tel --> Metrics
-    Tel -->|格式化与过滤| Sink{DEBUG_MODE}
-    Sink --> WiFi[WiFi UART 和 TCP]
-    Sink --> Serial[UART1]
-    Sink --> Off[关闭时编译移除日志]
-    UART[UART4 ISR] --> FIFO[通用 FIFO]
+```text
+interface/
+├── chassis/   chassis.c, chassis.h
+├── log/       logger.c, logger.h
+└── protocol/  host_frames.c, host_frames.h, host_io.h
 ```
 
-启动保持电机为零；IMU 就绪之前不积分。控制任务先等待 2 s，之后按原 `vTaskDelay(pdMS_TO_TICKS(10))` 相对延时执行，B9 每次翻转。单步优先处理急停、已锁存故障和停止，再处理命令与时限；正常路径为航向更新 → 单环或级联 → 输出 → 发布快照。速度时限 250 ms，位移与转向 30 s，均从受理 tick 计算；超时停机锁存，清除后不自动重放。覆盖队列与邮箱只保留最近一条运动，不是动作队列。
+`host_frames.c` 保存原 WiFi 浮点帧、UART4 参数解析及主机收发封装；`host_frames.h` 声明帧处理接口，`host_io.h` 声明原始收发接口。帧处理不依赖启用日志，也不接入自动运动控制。
 
-急停是唯一上层可触发的即时清零路径：在任务临界区锁存并写四路零值；常规输出在相同锁保护下重新检查停止标志，防止被抢占的旧计算恢复输出。控制任务随后复位状态、发布故障。此机制依赖 CPU 和驱动可运行，不能替代独立的硬件断电。
+## 驱动与 PID 的数据交换
 
-日志模块参考 Zephyr 的延迟日志、等级过滤和限频设计，使用已有 FreeRTOS 队列。Wifi_Task 负责初始入网、TCP 建连失败重试及日志发送。Motor_Task 只在命令生命周期变化时零等待投递结构化事件，不格式化字符串；连续速度刷新只更新目标快照。启动记录和事件在消费端直接格式化输出，不回填文本队列。任一队列满均直接丢弃并计数。[输出字段与调试开关](../README.md#wifi-运行日志)。已连接时循环间隔 100 ms；未连接时每次尝试后等待 500 ms，驱动本身还可能耗时。没有在线连接质量保证或远程控制协议。任务/队列创建失败、堆分配失败、栈溢出或调度器返回进入停机保护；致命错误需要复位。`APP_GetDiagnostics` 用于上板读数，不以静态 map 推断实际栈余量。
+1. PIT 每 50 ms 仍更新编码器和 IMU。积分、零偏标定以及中断入口保持原有行为。
+2. `Motor_Task` 进入就绪后运行控制步，仍使用 10 ms 相对延时。接口读取适配层快照，送入 PID 采样，再从驱动取得当前周期的命令和保护决策。
+3. 接口按原顺序处理 PID 复位、航向环与速度/级联环，把四路 PWM 交给驱动。驱动在停机锁保护下写输出；急停仍立即置零，超时、故障锁存及显式清除不变。无机械标定时仍允许原脉冲接口，禁止依赖毫米换算的非零指令。
+4. 驱动只投递结构化事件和反馈。`Wifi_Task` 通过日志接口在低优先级取出并格式化，保留 WiFi／UART1／关闭三选一。没有新增控制协议，也不会自动执行业务或把可选参数帧当作运动命令。
 
-## 构建与隔离验证
+## 本次验收
+
+- IAR 9.2：目录整理后默认 WiFi 全量构建，UART1 和关闭模式在独立副本复编译，均为 **0 错误、0 警告**。链接映射确认 `main` 来自 `user` 组。
+- 四层重构时，临时 MSVC 回放用真实 PID、相同模拟编码器和陀螺输入，对比分层前后 **1100 个周期**；四路 PWM、控制状态、命令编号、航向和输出次数逐周期一致。另验证异步日志、队满、急停恢复、未标定及 IMU 不可用路径。测试文件未纳入工程。
+- 用临时检查核对头文件引用方向、IAR 源文件清单和原入口；不在仓库保留检查脚本。对比确认整理前后的帧处理、收发封装、任务、控制和日志逻辑不变。
+- 以 `git diff -- user` 核对保留区无内容差异。没有烧录、启动实车或提交 Git；实际任务栈高水位、控制周期抖动及无线稳定性仍需上板确认。
+
+### 四层重构资源对比
+
+同一 IAR 配置及默认 WiFi 模式，ILINK 分类大小（B）：
+
+| 指标 | 重构前 `6694eff` | 当前 | 增量 |
+|---|---:|---:|---:|
+| RO code | 1210 | 1210 | 0 |
+| RW code | 68442 | 69022 | +580 |
+| RO data | 54757 | 55142 | +385 |
+| RW data | 82850 | 82847 | -3 |
+
+两任务的栈预算仍各 512 字（2048 B），FreeRTOS 堆配置不变。ILINK 分类大小不是 Flash 装载跨度，也不能用来推断任务栈或堆的运行余量。
+
+## 历史构建与隔离验证
 
 - 主配置 `iar/program/rt1064.ewp` → `nor_sdram_zf_dtcm`；IAR Embedded Workbench 9.2，IarBuild 9.2.2.10770，ARM 编译/链接工具 9.40.1.364。MIMXRT1064xxx6A、Cortex-M7、VFPv5_d16，`CCOptLevel=0`，`DEBUG`，`CPU_MIMXRT1064DVL6A`，XIP 外部 Flash 与启动头/DCD 启用，`iar/icf/MIMXRT1064xxxxx_flexspi_nor.icf`。未验证 MDK 或其他硬件。
 - 对比内外库后，在仓库内部补 `SVC_Handler`、`PendSV_Handler` 声明，去掉通用头对 Timer/UART 的反向包含，沿用原有效 TCP 目标到板级配置；未覆盖 SDK、未改父级库。`.map` 实际解析为 `SVC_Handler`、`PendSV_Handler` → `portasm.o`，`SysTick_Handler` → `port.o`。未发现 SBF、Sokoban、OpenART、Vision_Map 业务符号。
@@ -98,7 +79,7 @@ flowchart LR
 
 启用 WiFi 异步事件日志后，`Motor_Task` 和 `Wifi_Task` 仍各占 512 字的任务栈预算，IAR 全量构建 0 错误、0 警告；RO code / RW code / RO data / RW data 为 1210 / 65314 / 51784 / 80624 B。运行时余量需上板读取。
 
-### 完整运行日志：本次验收
+### 完整运行日志：历史验收
 
 IAR 9.2.2，`nor_sdram_zf_dtcm`，`-build`。工作区默认 WiFi、无父级库的独立副本 WiFi / UART1 / OFF 四次最终全量构建均为 **0 错误、0 警告**。曾有并行构建期间的中间文件缺失（`.o`、`.rsp`）；避免两个 IAR 实例同时操作同一输出目录。下表只比较相同工作区路径的默认 WiFi 镜像，单位 B。
 

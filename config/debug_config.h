@@ -1,9 +1,7 @@
 #ifndef DEBUG_CONFIG_H
 #define DEBUG_CONFIG_H
 
-/* 先解析 RT1064 寄存器声明，避免下方同名宏替换 SDK 的 DEBUG_MODE 字段。 */
-#include "zf_common_typedef.h"
-
+/* RT1064 源文件如需同时使用 SDK，先包含 SDK 头再包含本配置。 */
 /* 调试打印模式：修改下方 DEBUG_MODE 一行后重新编译即可。
  * DEBUG_MODE_SERIAL  串口打印，使用 Debug UART1
  * DEBUG_MODE_WIFI    WiFi 打印，通过 TCP 透传至上位机（默认）
@@ -61,32 +59,4 @@
 #define LOG_AT(level) (LOG_ENABLED && LOG_LEVEL >= (level))
 #define LOG_MOTION_INFO (LOG_AT(LOG_LEVEL_INFO) && LOG_MOTION_ENABLE)
 
-/* A disabled call never evaluates the payload, including expensive arguments. */
-#if LOG_ENABLED
-int Logger_TagEnabled(const char *tag);
-void Logger_Print(unsigned level, const char *tag, const char *fmt, ...);
-#define LOG_WRITE(level, tag, ...) do { \
-    const char *const log_tag_ = (tag); \
-    if (Logger_TagEnabled(log_tag_)) Logger_Print(level, log_tag_, __VA_ARGS__); \
-} while (0)
-#define LOG_E(tag, ...) LOG_WRITE(LOG_LEVEL_ERROR, tag, __VA_ARGS__)
-#else
-#define LOG_E(...) ((void)0)
-#endif
-#if LOG_AT(LOG_LEVEL_WARN)
-#define LOG_W(tag, ...) LOG_WRITE(LOG_LEVEL_WARN, tag, __VA_ARGS__)
-#else
-#define LOG_W(...) ((void)0)
-#endif
-#if LOG_AT(LOG_LEVEL_INFO)
-#define LOG_I(tag, ...) LOG_WRITE(LOG_LEVEL_INFO, tag, __VA_ARGS__)
-#else
-#define LOG_I(...) ((void)0)
-#endif
-#if LOG_AT(LOG_LEVEL_DEBUG)
-#define LOG_D(tag, ...) LOG_WRITE(LOG_LEVEL_DEBUG, tag, __VA_ARGS__)
-#else
-#define LOG_D(...) ((void)0)
-#endif
-#define DEBUG_PRINTF(...) LOG_D("Debug", __VA_ARGS__)
 #endif

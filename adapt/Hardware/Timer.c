@@ -1,4 +1,3 @@
-/* PIT: preserve the 50 ms encoder window and IMU integration step. */
 #include "Timer.h"
 #include "Encoder.h"
 #include "imu_driver.h"

@@ -50,4 +50,6 @@
 void Motor_Init(void);
 void Motor_Apply(const int32_t pwm[4]);
 void Motor_Stop(void);
+void Board_ToggleControlIndicator(void);
+void Board_InhibitMotion(void);
 #endif

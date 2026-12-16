@@ -1,8 +1,8 @@
 #include "attitude.h"
 #include "control_config.h"
 
-/* One writer (PIT); aligned 32-bit read on Cortex-M7. Keep the original
- * integration, including the absence of bias subtraction. */
+/* 仅 PIT 中断写入航向值，Cortex-M7 按 32 位对齐读取。
+ * 保留原积分公式，不在此处扣除零偏。 */
 static volatile float g_heading;
 void Attitude_Integrate(float gyro_z)
 {

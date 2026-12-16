@@ -1,6 +1,6 @@
 #ifndef CONTROL_CONFIG_H
 #define CONTROL_CONFIG_H
-/* Frozen controller and acquisition time bases (different by design here). */
+/* 保留原控制与采样时基，两者按原设计独立设置。 */
 #define CONTROL_DELAY_MS 10
 #define ENCODER_WINDOW_MS 50
 #define HEADING_KP_FAST             14.0f   /**< 快速响应区Kp: 8→14, 大幅提升大误差响应, 配合更强D阻尼防超调 */

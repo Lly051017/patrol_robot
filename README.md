@@ -12,12 +12,16 @@
 & 'C:\Program Files\IAR Systems\Embedded Workbench 9.2\common\bin\IarBuild.exe' .\iar\program\rt1064.ewp -build nor_sdram_zf_dtcm -parallel 8 -log warnings
 ```
 
-- 接入：[Chassis API 与标定说明](docs/chassis.md) · [头文件](chassis/chassis.h) · [日志开关](adapt/Communication/debug_config.h)
+- 接入：[Chassis API 与标定说明](docs/chassis.md) · [头文件](interface/chassis/chassis.h) · [日志开关](config/debug_config.h)
 - 审查：[架构与验收报告](docs/architecture.md) · [原车控制参数](docs/control-baseline.md) · [文件清单](docs/changes.md)
+
+## 代码分层
+
+`app` 只调用 `interface`。接口分别调用 `adapt`（外设和麦克纳姆驱动）与 `algorithm/control`（仅 PID）。上位机交互代码放在 `app/`；底盘控制使用 `interface/chassis/chassis.h`，运行日志使用 `interface/log/logger.h`，UART/TCP 读写与原有帧处理分别使用 `interface/protocol/host_io.h` 和 `interface/protocol/host_frames.h`。`user/` 内容不改：`user/src/main.c` 是唯一启动入口，IAR 继续编译原中断代码。分层规则及构建验收见[架构说明](docs/architecture.md)。
 
 ## WiFi 运行日志
 
-在 [debug_config.h](adapt/Communication/debug_config.h) 搜索 **`<<< 在此修改当前调试模式 >>>`**，只改下面这一行，重新编译即可。不要同时定义多个 `DEBUG_MODE`。
+在 [debug_config.h](config/debug_config.h) 搜索 **`<<< 在此修改当前调试模式 >>>`**，只改下面这一行，重新编译即可。不要同时定义多个 `DEBUG_MODE`。
 
 ```c
 #define DEBUG_MODE          DEBUG_MODE_WIFI
@@ -34,7 +38,7 @@
 ### 如何调用
 
 ```c
-#include "debug_config.h"
+#include "logger.h"
 
 /* 普通任务，日志队列初始化之后。无需自行添加换行。 */
 LOG_I("Boot", "System initialized");
@@ -43,7 +47,7 @@ LOG_E("Motion", "Emergency stop");
 LOG_D("Drive", "id=%lu", (unsigned long)id);
 ```
 
-`DEBUG_PRINTF()` 和 `wifi_printf()` 按 DEBUG 级别走同一通道。普通任务在调用栈上格式化后零等待投递，不能在中断或 `Motor_Task` 中使用；控制任务只提交[结构化事件](adapt/Communication/logger.h)。初始化阶段使用 `LOG_BOOT("literal")`，只传静态字符串，不传临时缓冲区或格式参数。不要记录密码等敏感信息。
+`DEBUG_PRINTF()` 和 `wifi_printf()` 按 DEBUG 级别走同一通道。普通任务在调用栈上格式化后零等待投递，不能在中断或 `Motor_Task` 中使用；控制任务只提交[结构化事件](adapt/Motion/drive_events.h)。初始化阶段使用 `LOG_BOOT("literal")`，只传静态字符串，不传临时缓冲区或格式参数。不要记录密码等敏感信息。
 
 ### 如何读日志
 

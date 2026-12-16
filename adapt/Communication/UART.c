@@ -2,7 +2,6 @@
 #include "zf_driver_uart.h"
 #include "zf_common_fifo.h"
 #include "zf_common_interrupt.h"
-#include "stdarg.h"
 
 /*============================================================================
  * UART4 参数通信模块 - 独立于 UART1 Debug 接口
@@ -15,12 +14,6 @@
 static uint8  uart4_rx_buffer[UART4_RX_BUF_SIZE]; // UART4 FIFO接收缓冲区
 
 static fifo_struct uart4_fifo;   // UART4 FIFO结构体
-
-/*-------------------- 外部可访问变量 --------------------*/
-float uart4_parameter[64];                    // 解析后的参数值数组
-
-static uint8 fifo4_rx_buffer[UART4_RX_BUF_SIZE];    // FIFO读出缓冲区 (原始接收数据)
-static uint32 fifo4_rx_index;                        // 缓冲区中有效数据长度
 
 /*-------------------- UART4 初始化 --------------------*/
 
@@ -69,14 +62,6 @@ uint16 uart4_get_rx_data(uint8 *buffer, uint16 len)
 }
 
 /**
- * @brief  获取UART4接收FIFO中当前可用的数据长度
- */
-uint32 uart4_get_rx_count(void)
-{
-    return fifo_used(&uart4_fifo);
-}
-
-/**
  * @brief  从UART4接收FIFO中取出 1 字节
  */
 uint8 uart4_read_byte(uint8 *out)
@@ -98,98 +83,13 @@ void uart4_send_data(const uint8 *data, uint16 len)
     uart_write_buffer(UART_4, (uint8 *)data, len);
 }
 
-/**
- * @brief  通过UART4发送字符串
- */
-void uart4_send_string(const char *str)
+uint16_t uart4_peek_data(uint8_t *buffer, uint16_t capacity)
 {
-    uart_write_buffer(UART_4, (uint8 *)str, (uint16)strlen(str));
-}
-
-/**
- * @brief  通过UART4格式化输出
- * @note   独立于debug printf, 数据通过UART4发送, 不影响UART1调试输出
- */
-void uart4_printf(const char *fmt, ...)
-{
-    char buf[UART4_RX_BUF_SIZE];
-    va_list args;
-
-    va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-
-    uart_write_buffer(UART_4, (uint8 *)buf, (uint16)strlen(buf));
-}
-
-/*-------------------- UART4 数据处理 --------------------*/
-
-
-/**
- * @brief  解析UART4接收到的逗号分隔浮点参数
- * @param  max_count  最大解析参数个数
- * @note   支持格式: "12.5,-3.7,0.0\n"
- *         解析结果存入 uart4_parameter[] 数组
- */
-void uart4_parameter_analysis(uint16 max_count)
-{
-    if (max_count > 64) max_count = 64;
-    fifo4_rx_index = fifo_used(&uart4_fifo);
-    if (fifo4_rx_index == 0)
-        return;
-
-    fifo_read_buffer(&uart4_fifo, fifo4_rx_buffer, &fifo4_rx_index, FIFO_READ_ONLY);
-
-    uint16 i = 0;                 // 参数索引
-    uint32 j = 0;                 // 缓冲区遍历位置
-    float temp_value = 0;         // 整数部分累加器
-    float decimal_part = 0;       // 小数部分累加器
-    uint8 has_decimal = 0;        // 小数点标志: 0=整数部分, 1=小数部分
-    float decimal_divisor = 1.0f; // 小数部分除数
-
-    for (i = 0; i < max_count && j < fifo4_rx_index; i++)
-    {
-        temp_value = 0;
-        decimal_part = 0;
-        has_decimal = 0;
-        decimal_divisor = 1.0f;
-
-        for (; j < fifo4_rx_index && fifo4_rx_buffer[j] != ','; j++)
-        {
-            if (fifo4_rx_buffer[j] == '.')
-            {
-                has_decimal = 1;
-                continue;
-            }
-
-            if (fifo4_rx_buffer[j] >= '0' && fifo4_rx_buffer[j] <= '9')
-            {
-                if (has_decimal)
-                {
-                    decimal_part = decimal_part * 10 + (fifo4_rx_buffer[j] - '0');
-                    decimal_divisor *= 10.0f;
-                }
-                else
-                {
-                    temp_value = temp_value * 10 + (fifo4_rx_buffer[j] - '0');
-                }
-            }
-            else if (fifo4_rx_buffer[j] == '\n' || fifo4_rx_buffer[j] == '\r')
-            {
-                fifo_clear(&uart4_fifo);
-                break;
-            }
-        }
-        uart4_parameter[i] = temp_value + decimal_part / decimal_divisor;
-        // uart4_printf("uart4_parameter[%d] = %f\n", i, uart4_parameter[i]);
-
-        if (j < fifo4_rx_index && (fifo4_rx_buffer[j] == '\n' || fifo4_rx_buffer[j] == '\r'))
-        {
-            fifo_clear(&uart4_fifo);
-            break;
-        }
-        j++; // 跳过逗号
-    }
+    if (!buffer || !capacity) return 0;
+    uint32_t count = fifo_used(&uart4_fifo);
+    if (count > capacity) count = capacity;
+    if (!count || fifo_read_buffer(&uart4_fifo, buffer, &count, FIFO_READ_ONLY) != FIFO_SUCCESS) return 0;
+    return (uint16_t)count;
 }
 
 /**
@@ -198,4 +98,10 @@ void uart4_parameter_analysis(uint16 max_count)
 void uart4_clear_rx_buffer(void)
 {
     fifo_clear(&uart4_fifo);
+}
+
+/* UART1 调试输出，独立于 UART4 接收 FIFO。 */
+bool Board_DebugSendText(const char *text)
+{
+    return text && printf("%s", text) >= 0;
 }

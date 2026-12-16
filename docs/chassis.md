@@ -2,7 +2,7 @@
 
 ## 接入边界
 
-上层只包含 `chassis.h`，从普通 FreeRTOS 任务调用。实时控制任务是唯一常规输出者。禁止从 ISR 调用、并发写 PID 或直接调内部 `pulse_motion.h` / `Motor.h`。启动代码负责一次性 `Chassis_Init(&cal)`，上层不要再次初始化。原车控制参数已生效，`calibrated` 只表示毫米制运动模型可用，不代表 PID 是否有效。开机保留原 2 s 控制任务延时，`CHASSIS_STARTING` 期间不接收运动。
+上层只包含 [Chassis API](../interface/chassis/chassis.h)（`chassis.h`），从普通 FreeRTOS 任务调用。实时控制任务是唯一常规输出者。禁止从 ISR 调用、并发写 PID 或直接调用 `adapt/` 或 `algorithm/` 的内部实现。启动代码负责一次性 `Chassis_Init(&cal)`，上层不要再次初始化。原车控制参数已生效，`calibrated` 只表示毫米制运动模型可用，不代表 PID 是否有效。上电初始化后由控制任务发布就绪，在 `CHASSIS_STARTING` 期间不接收运动。
 
 - 车头 +X，左侧 +Y，逆时针 +Z。距离 mm，线速度 mm/s，`wz` 为 rad/s，其他角度为度。方向角从车头逆时针计。轮序 `L1, L2, R1, R2` = 左前、左后、右前、右后。
 - 一次调用只提交，返回 `CHASSIS_OK` 表示受理，不表示动作完成。仅保留最新待执行运动，新的离散指令和速度指令相互替代。连续速度刷新不重置速度 PID；切换模式重置历史。多个上层来源应先在应用侧仲裁。

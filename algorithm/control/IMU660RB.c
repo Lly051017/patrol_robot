@@ -225,10 +225,10 @@ void Heading_Suppress(uint8_t on)
     g_yaw_hold = (on != 0) ? 1u : 0u;
 }
 
-void Heading_Rotate(float angle_deg)
+void Heading_Rotate(float angleDeg, float heading)
 {
     /* 目标航向 = 当前航向 + 旋转角, 归入 [0°,360°) */
-    g_rotate_target = IMU660RB_Get_Heading() + angle_deg;
+    g_rotate_target = heading + angleDeg;
     while (g_rotate_target >= 360.0f) g_rotate_target -= 360.0f;
     while (g_rotate_target <  0.0f)   g_rotate_target += 360.0f;
 
@@ -250,14 +250,14 @@ uint8_t IMU660RB_Is_Rotating(void)
     return g_rotating;
 }
 
-void Heading_Update(void)
+void Heading_Update(float errorHeading, float measuredHeading)
 {
     if (g_heading_locked)
     {
         /* ── 到位停稳抑制: 四轮已贴近段目标时冻结航向修正 ──
          * omega 清零 + PID 历史复位, 让位置环安静收敛进停稳容差;
          * 解除后 omega 由 0 渐增(同 Heading_Rotate 先例), 平滑恢复。
-         * IMU660RB_Get_Heading() 积分在 Timer2 中断持续进行, 偏差不丢失。
+         * 航向积分在 Timer2 中断持续进行, 偏差不丢失。
          * !g_rotating: 原地旋转必须靠 omega 差速, 抑制绝不生效。 */
         if (g_yaw_hold && !g_rotating)
         {
@@ -277,11 +277,11 @@ void Heading_Update(void)
          *   例: ref=320°, current=350° → error=30° (右转30°即可对齐)
          *   例: ref=10°,  current=350° → error=340° → 归入 -20° (左转20°)
          *   例: ref=350°, current=10°  → error=-340° → 归入 +20° (右转20°) */
-        float heading_error = IMU660RB_Get_Heading() - reference;
+        float heading_error = errorHeading - reference;
         if (heading_error > 180.0f)  heading_error -= 360.0f;
         if (heading_error < -180.0f) heading_error += 360.0f;
 
-        g_omega_pwm = heading_pid_calculate(heading_error, IMU660RB_Get_Heading());
+        g_omega_pwm = heading_pid_calculate(heading_error, measuredHeading);
 
         /* ── 旋转到位判定与收尾 ───────────────────────────────────────
          * 旋转期间位置环被旁路(见 PID.c cascade_step 旋转分支), 编码器

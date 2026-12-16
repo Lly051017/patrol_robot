@@ -1,17 +1,13 @@
-#include "chassis.h"
-#include "chassis_internal.h"
-#include "chassis_config.h"
-#include "control_config.h"
-#include "Encoder.h"
-#include "imu_driver.h"
-#include "IMU660RB.h"
-#include "Motor.h"
-#include "PID.h"
-#include "pulse_motion.h"
-#include "logger.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
+#include "Motor.h"
+#include "drive_control.h"
+#include "chassis_config.h"
+#include "control_config.h"
+#include "imu_driver.h"
+#include "attitude.h"
+#include "mecanum_kinematics.h"
 #include <math.h>
 #include <limits.h>
 
@@ -21,22 +17,22 @@ typedef struct {
     TickType_t submitted;
     MecanumWheels velocity;
     int32_t forward, left;
-    float angle; /* orientation commands only, degrees */
-    bool explicit_turn;
+    float angle; /* 仅用于航向指令，单位：度 */
+    bool explicitTurn;
 #if LOG_MOTION_INFO
-    LogInput input; /* Only the requested units, never used in control arithmetic. */
+    LogInput input; /* 仅记录指令输入单位，不参与控制计算。 */
 #endif
 } Motion;
 
-/* Producers serialize publication, never PID or hardware access. A discrete
- * command supersedes an unconsumed velocity and vice versa. Stops are separate. */
+/* 提交方串行写入命令，不操作 PID 或硬件。
+ * 单次运动指令和未处理的速度指令可相互覆盖，停止请求独立处理。 */
 static struct {
     QueueHandle_t latest;
     Motion discrete;
     ChassisMode pending;
 #if LOG_MOTION_INFO
     ChassisMode cancelled;
-    uint32_t cancelled_id;
+    uint32_t cancelledId;
 #endif
     uint32_t sequence;
     bool stop, emergency, clear, hold;
@@ -44,24 +40,26 @@ static struct {
     ChassisRejections rejected;
 } port;
 
-/* Model is immutable after boot. All remaining mutable state is control-owned. */
+/* 运动模型启动后保持不变，其余可变控制状态由控制任务管理。 */
 static MecanumModel model;
-static float pulses_per_speed; /* mm/s -> encoder pulses per 50 ms */
+static float pulsesPerSpeed; /* 将 mm/s 换算为每 50 ms 的编码器脉冲数 */
 static Motion active;
-static Speed_PID speed[4];
 static ChassisFeedback state;
 
-ChassisResult Chassis_Init(const MecanumCalibration *cal)
+ChassisResult Drive_Init(const MecanumCalibration *cal)
 {
     if (port.latest || !cal) return CHASSIS_BAD_ARGUMENT;
+    /* 速度目标只保留最新一条；单次位移和转向使用独立邮箱。 */
     port.latest = xQueueCreate(1, sizeof(Motion));
     if (!port.latest) return CHASSIS_NO_MEMORY;
     state.calibrated = Mecanum_BuildModel(cal, &model);
-    if (state.calibrated) {
-        pulses_per_speed = model.pulses_per_mm * (ENCODER_WINDOW_MS / 1000.0f);
-        const float max_delta = pulses_per_speed * model.max_wheel_mm_s;
-        state.calibrated = max_delta > 0 && max_delta <= INT16_MAX &&
-                           isfinite(32768.0f / pulses_per_speed);
+    if (state.calibrated)
+    {
+        /* 将轮速换成一个编码器窗口内的脉冲数，与 PID 的输入单位一致。 */
+        pulsesPerSpeed = model.pulses_per_mm * (ENCODER_WINDOW_MS / 1000.0f);
+        const float maxDelta = pulsesPerSpeed * model.max_wheel_mm_s;
+        state.calibrated = maxDelta > 0 && maxDelta <= INT16_MAX &&
+                           isfinite(32768.0f / pulsesPerSpeed);
     }
     state.imu_valid = IMU_IsReady();
     port.hold = true;
@@ -69,18 +67,17 @@ ChassisResult Chassis_Init(const MecanumCalibration *cal)
     return CHASSIS_OK;
 }
 
-void Chassis_ControlReady(void)
+void Drive_ControlReady(void)
 {
     if (!port.latest) return;
-    Pulse_BindControlTask();
     state.state = CHASSIS_IDLE;
-    Logger_Ready(state.calibrated, state.imu_valid);
+    DriveEvents_Ready(state.calibrated, state.imu_valid);
     taskENTER_CRITICAL();
     port.feedback = state;
     taskEXIT_CRITICAL();
 }
 
-ChassisFeedback Chassis_GetFeedback(void)
+ChassisFeedback Drive_GetFeedback(void)
 {
     taskENTER_CRITICAL();
     ChassisFeedback snapshot = port.feedback;
@@ -88,27 +85,26 @@ ChassisFeedback Chassis_GetFeedback(void)
     return snapshot;
 }
 
-ChassisState Chassis_GetState(void) { return Chassis_GetFeedback().state; }
-
 static bool needs_heading(const Motion *cmd, bool hold)
 {
     return cmd->mode == CHASSIS_ROTATE || cmd->mode == CHASSIS_HEADING ||
            (hold && (cmd->mode == CHASSIS_POSITION ||
-                     (cmd->mode == CHASSIS_VELOCITY && !cmd->explicit_turn)));
+                     (cmd->mode == CHASSIS_VELOCITY && !cmd->explicitTurn)));
 }
 
-/* Called under the same producer lock as publication. Remove the payload too,
- * rather than leaving a superseded velocity in a logically empty mailbox. */
+/* 在与命令提交相同的临界区内调用。清空邮箱时一并清除数据，
+ * 不保留已被覆盖的速度目标。 */
 static void discard_pending(void)
 {
-    if (port.pending == CHASSIS_VELOCITY) {
+    if (port.pending == CHASSIS_VELOCITY)
+    {
         Motion discarded;
         (void)xQueueReceive(port.latest, &discarded, 0);
     }
     port.pending = CHASSIS_NONE;
 }
 
-ChassisRejections Chassis_GetRejections(void)
+ChassisRejections Drive_GetRejections(void)
 {
     taskENTER_CRITICAL();
     ChassisRejections snapshot = port.rejected;
@@ -116,7 +112,7 @@ ChassisRejections Chassis_GetRejections(void)
     return snapshot;
 }
 
-/* Producers never format or transmit logs, even on repeated invalid commands. */
+/* 指令提交方不格式化或发送日志，重复收到无效指令时也一样。 */
 static ChassisResult reject_motion(ChassisMode mode, ChassisResult reason)
 {
     taskENTER_CRITICAL();
@@ -127,20 +123,23 @@ static ChassisResult reject_motion(ChassisMode mode, ChassisResult reason)
     return reason;
 }
 
-static ChassisResult submit(Motion cmd, bool requires_model)
+static ChassisResult submit(Motion cmd, bool requiresModel)
 {
     ChassisResult rc = CHASSIS_OK;
     taskENTER_CRITICAL();
     if (!port.latest || port.feedback.state == CHASSIS_STARTING) rc = CHASSIS_NOT_READY;
     else if (port.emergency || port.feedback.state == CHASSIS_FAULT) rc = CHASSIS_FAULT_LATCHED;
     else if (port.stop) rc = CHASSIS_STOP_PENDING;
-    else if (requires_model && !port.feedback.calibrated) rc = CHASSIS_UNCALIBRATED;
+    /* 未标定时拒绝依赖物理量换算的目标，不影响原脉冲指令。 */
+    else if (requiresModel && !port.feedback.calibrated) rc = CHASSIS_UNCALIBRATED;
     else if (needs_heading(&cmd, port.hold) && !port.feedback.imu_valid) rc = CHASSIS_NO_IMU;
-    else {
+    else
+    {
         cmd.submitted = xTaskGetTickCount();
         cmd.id = ++port.sequence;
         if (cmd.mode == CHASSIS_VELOCITY) xQueueOverwrite(port.latest, &cmd);
-        else {
+        else
+        {
             discard_pending();
             port.discrete = cmd;
         }
@@ -153,16 +152,16 @@ static ChassisResult submit(Motion cmd, bool requires_model)
 static ChassisResult submit_velocity(Motion *cmd, float vx, float vy, float wz)
 {
     if (!isfinite(vx) || !isfinite(vy) || !isfinite(wz)) return reject_motion(CHASSIS_VELOCITY, CHASSIS_BAD_ARGUMENT);
-    if (vx == 0 && vy == 0 && wz == 0) return Chassis_Stop();
-    cmd->explicit_turn = (wz != 0.0f);
-    if (pulses_per_speed > 0 &&
+    if (vx == 0 && vy == 0 && wz == 0) return Drive_Stop();
+    cmd->explicitTurn = (wz != 0.0f);
+    if (pulsesPerSpeed > 0 &&
         (!Mecanum_InverseKinematics(model.k_mm, (MecanumTwist){vx,vy,wz}, &cmd->velocity) ||
          !Mecanum_NormalizeWheelSpeed(model.max_wheel_mm_s, &cmd->velocity)))
         return reject_motion(CHASSIS_VELOCITY, CHASSIS_BAD_ARGUMENT);
     return submit(*cmd, true);
 }
 
-ChassisResult Chassis_SetVelocity(float vx, float vy, float wz)
+ChassisResult Drive_SetVelocity(float vx, float vy, float wz)
 {
     Motion cmd = {.mode=CHASSIS_VELOCITY};
 #if LOG_MOTION_INFO
@@ -171,7 +170,7 @@ ChassisResult Chassis_SetVelocity(float vx, float vy, float wz)
     return submit_velocity(&cmd, vx, vy, wz);
 }
 
-ChassisResult Chassis_MoveVector(float speed_mm_s, float direction_deg)
+ChassisResult Drive_MoveVector(float speed_mm_s, float direction_deg)
 {
     if (!isfinite(speed_mm_s) || !isfinite(direction_deg)) return reject_motion(CHASSIS_VELOCITY, CHASSIS_BAD_ARGUMENT);
     MecanumTwist t = Mecanum_Vector(speed_mm_s, direction_deg);
@@ -182,11 +181,11 @@ ChassisResult Chassis_MoveVector(float speed_mm_s, float direction_deg)
     return submit_velocity(&cmd, t.vx, t.vy, 0);
 }
 
-ChassisResult Chassis_MoveRelative(float x_mm, float y_mm)
+ChassisResult Drive_MoveRelative(float x_mm, float y_mm)
 {
     if (!isfinite(x_mm) || !isfinite(y_mm)) return reject_motion(CHASSIS_POSITION, CHASSIS_BAD_ARGUMENT);
     float x = x_mm * model.pulses_per_mm, y = y_mm * model.pulses_per_mm;
-    /* Leave room for the sum/difference and position error in the legacy PD. */
+    /* 为原位置 PD 中的求和、求差和误差计算预留数值范围。 */
     if (!(fabsf(x)+fabsf(y) < (float)(INT32_MAX/2))) return reject_motion(CHASSIS_POSITION, CHASSIS_BAD_ARGUMENT);
     Motion cmd = {.mode=CHASSIS_POSITION,.forward=(int32_t)roundf(x),.left=(int32_t)roundf(y)};
 #if LOG_MOTION_INFO
@@ -195,30 +194,30 @@ ChassisResult Chassis_MoveRelative(float x_mm, float y_mm)
     return submit(cmd, true);
 }
 
-ChassisResult Chassis_MovePulses(int32_t forward, int32_t left)
+ChassisResult Drive_MovePulses(int32_t forward, int32_t left)
 {
-    /* Original encoder units; widen before negation to handle INT32_MIN. */
+    /* 保留原编码器单位；取负前先扩展位宽，避免 INT32_MIN 溢出。 */
     int64_t x = forward, y = left;
     if ((x < 0 ? -x : x) + (y < 0 ? -y : y) >= INT32_MAX / 2)
         return reject_motion(CHASSIS_POSITION, CHASSIS_BAD_ARGUMENT);
-    if (!forward && !left) return Chassis_Stop();
+    if (!forward && !left) return Drive_Stop();
     Motion cmd = {.mode=CHASSIS_POSITION, .forward=forward, .left=left};
     return submit(cmd, false);
 }
 
-ChassisResult Chassis_Rotate(float angle_deg)
+ChassisResult Drive_Rotate(float angle_deg)
 {
     if (!isfinite(angle_deg) || fabsf(angle_deg)>180.0f) return reject_motion(CHASSIS_ROTATE, CHASSIS_BAD_ARGUMENT);
     return submit((Motion){.mode=CHASSIS_ROTATE,.angle=angle_deg}, false);
 }
 
-ChassisResult Chassis_SetHeading(float yaw_deg)
+ChassisResult Drive_SetHeading(float yaw_deg)
 {
     if (!isfinite(yaw_deg)) return reject_motion(CHASSIS_HEADING, CHASSIS_BAD_ARGUMENT);
     return submit((Motion){.mode=CHASSIS_HEADING,.angle=Mecanum_WrapDegrees(yaw_deg)}, false);
 }
 
-ChassisResult Chassis_EnableHeadingHold(bool enable)
+ChassisResult Drive_EnableHeadingHold(bool enable)
 {
     ChassisResult rc = CHASSIS_OK;
     taskENTER_CRITICAL();
@@ -235,14 +234,15 @@ static ChassisResult stop_request(bool emergency)
     taskENTER_CRITICAL();
     port.stop = true;
     port.emergency |= emergency;
-    /* Task-context safety exception: cut power demand before returning.
-     * apply_output() cannot re-apply a preempted control calculation. */
+    /* 任务上下文的急停例外：返回前立即清零电机输出。
+     * apply_output() 不会重新写入被抢占前计算的结果。 */
     if (emergency) Motor_Stop();
     port.clear = false;
 #if LOG_MOTION_INFO
-    if (port.pending != CHASSIS_NONE) {
+    if (port.pending != CHASSIS_NONE)
+    {
         port.cancelled = port.pending;
-        port.cancelled_id = port.sequence;
+        port.cancelledId = port.sequence;
     }
 #endif
     discard_pending();
@@ -250,10 +250,16 @@ static ChassisResult stop_request(bool emergency)
     return CHASSIS_OK;
 }
 
-ChassisResult Chassis_Stop(void) { return stop_request(false); }
-ChassisResult Chassis_EmergencyStop(void) { return stop_request(true); }
+ChassisResult Drive_Stop(void)
+{
+    return stop_request(false);
+}
+ChassisResult Drive_EmergencyStop(void)
+{
+    return stop_request(true);
+}
 
-ChassisResult Chassis_ClearFault(void)
+ChassisResult Drive_ClearFault(void)
 {
     ChassisResult rc = CHASSIS_OK;
     taskENTER_CRITICAL();
@@ -264,21 +270,13 @@ ChassisResult Chassis_ClearFault(void)
     return rc == CHASSIS_OK ? rc : reject_motion(CHASSIS_NONE, rc);
 }
 
-static void reset_control(void)
+void Drive_End(ChassisState status, ChassisResult cause)
 {
-    Heading_Unlock();
-    Cascade_PID_Clear_Position(0xff);
-    Speed_PID_ResetWheels(speed);
-}
-
-static void finish(ChassisState status, ChassisResult cause)
-{
-    Motor_Stop();
-    reset_control();
 #if LOG_ENABLED && LOG_MOTION_ENABLE
-    if (status != state.state || cause != state.error) {
+    if (status != state.state || cause != state.error)
+    {
         uint32_t id = active.mode != CHASSIS_NONE || status == CHASSIS_IDLE ? state.command_id : 0;
-        Logger_End(id, active.mode, status, cause);
+        DriveEvents_End(id, active.mode, status, cause);
     }
 #endif
     active.mode = CHASSIS_NONE;
@@ -287,105 +285,48 @@ static void finish(ChassisState status, ChassisResult cause)
     state.error = cause;
 }
 
-static void begin(Motion next)
+void Drive_ApplyOutput(const int32_t pwm[4])
 {
-    bool refresh = next.mode == CHASSIS_VELOCITY && active.mode == CHASSIS_VELOCITY;
-    if (!refresh) {
-        if (active.mode != CHASSIS_NONE)
-            Logger_End(active.id, active.mode, CHASSIS_ABORTED, CHASSIS_OK);
-        reset_control();
-    }
-    active = next;
-    state.command_id = next.id;
-    state.state = CHASSIS_RUNNING;
-    state.mode = next.mode;
-    float angle = 0;
-    if (next.mode == CHASSIS_POSITION) {
-        Pulse_Move(next.left,next.forward,0);
-    } else if (next.mode == CHASSIS_ROTATE || next.mode == CHASSIS_HEADING) {
-        angle = next.mode == CHASSIS_HEADING ?
-                      Mecanum_WrapDegrees(next.angle - state.yaw_deg) : next.angle;
-        /* The IMU/legacy relative command is clockwise positive. */
-        Heading_Rotate(-angle);
-    }
-    Logger_Start(next.id, next.mode, &next.input, next.forward, next.left,
-                 state.yaw_deg, angle, refresh);
-}
-
-static void apply_output(const int32_t pwm[4])
-{
-    /* Only the final four hardware writes share the stop request lock. */
+    /* 仅最终四路硬件输出与停止请求共用临界区。 */
     taskENTER_CRITICAL();
     if (!port.stop && !port.emergency) Motor_Apply(pwm);
     taskEXIT_CRITICAL();
 }
 
-static void velocity_step(const WheelSample *sample)
+bool Drive_GetWheelSpeedTargets(float correction, MecanumWheels *target)
 {
-    MecanumWheels target = active.velocity;
-    float correction = IMU660RB_Get_Yaw_Offset();
-    for (int i=0; i<4; ++i)
-        target.v[i] = target.v[i]*pulses_per_speed + (i<2 ? -correction : correction);
-    if (!Mecanum_NormalizeWheelSpeed(model.max_wheel_mm_s*pulses_per_speed, &target)) {
-        finish(CHASSIS_FAULT,CHASSIS_BAD_ARGUMENT);
-        return;
+    *target = active.velocity;
+    for (int i = 0; i < 4; ++i)
+   
+   {
+        target->v[i] = target->v[i]*pulsesPerSpeed + (i<2 ? -correction : correction);
     }
-    int32_t pwm[4];
-    for (int i=0; i<4; ++i) {
-        speed[i].target_speed = target.v[i];
-        Speed_PID_Calculate(&speed[i], (float)sample->delta[i]);
-        pwm[i] = (int32_t)speed[i].output;
-    }
-    apply_output(pwm);
+    return Mecanum_NormalizeWheelSpeed(model.max_wheel_mm_s*pulsesPerSpeed, target);
 }
 
-static void update(const WheelSample *sample, bool hold)
+ChassisResult Drive_CheckRun(bool hold, bool *needsHeading)
 {
+    /* 速度需周期刷新；位移和转向使用单次运动超时。 */
     TickType_t timeout = active.mode == CHASSIS_VELOCITY ?
         pdMS_TO_TICKS(CHASSIS_VELOCITY_TIMEOUT_MS) : pdMS_TO_TICKS(CHASSIS_MOTION_TIMEOUT_MS);
-    if ((TickType_t)(xTaskGetTickCount()-active.submitted) >= timeout) {
-        finish(CHASSIS_FAULT, CHASSIS_TIMEOUT);
-        return;
-    }
-    bool turning = active.mode == CHASSIS_ROTATE || active.mode == CHASSIS_HEADING;
-    bool heading = needs_heading(&active, hold);
-    if (heading && !state.imu_valid) {
-        finish(CHASSIS_FAULT,CHASSIS_NO_IMU);
-        return;
-    }
-    if (!turning) {
-        if (!heading) Heading_Unlock();
-        else if (!Heading_Is_Locked()) Heading_Lock();
-    }
-    Heading_Update();
-    if (active.mode == CHASSIS_VELOCITY) {
-        velocity_step(sample);
-        return;
-    }
-    Cascade_PID_Calculate(0xff);
-    int32_t pwm[4];
-    Pulse_GetOutput(pwm);
-    apply_output(pwm);
-    Motor_Heading_AutoUpdate();
-    bool done = turning ? !IMU660RB_Is_Rotating() :
-        (Fuzzy_PID_Is_Locked(0) && Fuzzy_PID_Is_Locked(1) &&
-         Fuzzy_PID_Is_Locked(2) && Fuzzy_PID_Is_Locked(3));
-    if (done) finish(CHASSIS_COMPLETED, CHASSIS_OK);
+    if ((TickType_t)(xTaskGetTickCount()-active.submitted) >= timeout) return CHASSIS_TIMEOUT;
+    *needsHeading = needs_heading(&active, hold);
+    return *needsHeading && !state.imu_valid ? CHASSIS_NO_IMU : CHASSIS_OK;
 }
 
-void Chassis_ControlStep(void)
+DriveCycle Drive_PrepareCycle(const WheelSample *sample)
 {
-    WheelSample sample = Encoder_Snapshot();
-    Cascade_PID_Sample(&sample);
     state.imu_valid = IMU_IsReady();
     if (state.imu_valid) state.yaw_deg = Mecanum_WrapDegrees(-IMU660RB_Get_Heading());
-    for (int i=0; i<4; ++i) {
-        state.wheel_delta[i] = sample.delta[i];
-        if (state.calibrated) state.wheel_mm_s.v[i] = sample.delta[i] / pulses_per_speed;
+    for (int i=0; i<4; ++i)
+    {
+        state.wheel_delta[i] = sample->delta[i];
+        if (state.calibrated) state.wheel_mm_s.v[i] = sample->delta[i] / pulsesPerSpeed;
     }
     state.velocity_valid = state.calibrated &&
         Mecanum_ForwardKinematics(model.k_mm,state.wheel_mm_s,&state.measured);
 
+    /* 原子取出待处理目标和停止标志，控制计算在退出临界区后执行。 */
     Motion cmd = {0};
     taskENTER_CRITICAL();
     bool hold = port.hold, clear = port.clear, stop = port.stop, emergency = port.emergency;
@@ -394,31 +335,90 @@ void Chassis_ControlStep(void)
     port.pending = CHASSIS_NONE;
 #if LOG_MOTION_INFO
     ChassisMode cancelled = port.cancelled;
-    uint32_t cancelled_id = port.cancelled_id;
+    uint32_t cancelledId = port.cancelledId;
     port.cancelled = CHASSIS_NONE;
 #endif
     port.clear = false;
     taskEXIT_CRITICAL();
 
-    if (emergency) finish(CHASSIS_FAULT, CHASSIS_ESTOP);
-    else if (state.state == CHASSIS_FAULT) {
-        if (clear && !stop) finish(CHASSIS_IDLE, CHASSIS_OK);
-    } else if (stop) finish(CHASSIS_ABORTED, CHASSIS_OK);
-    else {
-        if (cmd.mode != CHASSIS_NONE) begin(cmd);
-        if (active.mode != CHASSIS_NONE) update(&sample,hold);
-    }
+    DriveCycle cycle = {.hold=hold, .stop=stop, .emergency=emergency};
 #if LOG_MOTION_INFO
-    if (cancelled != CHASSIS_NONE) Logger_Cancel(cancelled_id, cancelled);
+    cycle.cancelled = cancelled;
+    cycle.cancelledId = cancelledId;
 #endif
-    state.hold_active = Heading_Is_Locked() && !IMU660RB_Is_Rotating();
-    Logger_Hold(hold, state.hold_active, IMU660RB_Is_Rotating() ||
-                (active.mode == CHASSIS_VELOCITY && active.explicit_turn));
+    /* 优先处理急停，其次处理既有故障和普通停止，最后才接收运动目标。 */
+    if (emergency)
+   
+   {
+        cycle.end = true;
+        cycle.endState = CHASSIS_FAULT;
+        cycle.endCause = CHASSIS_ESTOP;
+    }
+    else if (state.state == CHASSIS_FAULT)
+   
+   {
+        cycle.end = clear && !stop;
+        cycle.endState = CHASSIS_IDLE;
+    }
+    else if (stop)
+   
+   {
+        cycle.end = true;
+        cycle.endState = CHASSIS_ABORTED;
+    }
+    else if (cmd.mode != CHASSIS_NONE)
+   
+   {
+        cycle.begin = true;
+        cycle.refresh = cmd.mode == CHASSIS_VELOCITY && active.mode == CHASSIS_VELOCITY;
+        if (!cycle.refresh && active.mode != CHASSIS_NONE)
+       
+       {
+            DriveEvents_End(active.id, active.mode, CHASSIS_ABORTED, CHASSIS_OK);
+        }
+        active = cmd;
+        state.command_id = cmd.id;
+        state.state = CHASSIS_RUNNING;
+        state.mode = cmd.mode;
+        cycle.forward = cmd.forward;
+        cycle.left = cmd.left;
+        if (cmd.mode == CHASSIS_HEADING)
+       
+       {
+            /* 将绝对航向目标与当前航向之差归一为最短转角。 */
+            cycle.turn = Mecanum_WrapDegrees(cmd.angle - state.yaw_deg);
+        }
+    else if (cmd.mode == CHASSIS_ROTATE)
+       
+       {
+            cycle.turn = cmd.angle;
+        }
+    }
+    cycle.mode = active.mode;
+    return cycle;
+}
+
+void Drive_ReportStart(const DriveCycle *cycle)
+{
+    (void)cycle;
+    DriveEvents_Start(active.id, active.mode, &active.input, active.forward, active.left,
+                      state.yaw_deg, cycle->turn, cycle->refresh);
+}
+
+void Drive_PublishCycle(const DriveCycle *cycle, bool headingLocked, bool rotating)
+{
+#if LOG_MOTION_INFO
+    if (cycle->cancelled != CHASSIS_NONE)
+        DriveEvents_Cancel(cycle->cancelledId, cycle->cancelled);
+#endif
+    state.hold_active = headingLocked && !rotating;
+    DriveEvents_Hold(cycle->hold, state.hold_active, rotating ||
+                      (active.mode == CHASSIS_VELOCITY && active.explicitTurn));
     taskENTER_CRITICAL();
-    /* Do not erase a higher-priority request posted during this step. */
+    /* 保留本控制步执行期间提交的更高优先级请求。 */
     if (state.state == CHASSIS_FAULT) discard_pending();
-    if (emergency) port.emergency = false;
-    if (stop && !port.emergency) port.stop = false;
+    if (cycle->emergency) port.emergency = false;
+    if (cycle->stop && !port.emergency) port.stop = false;
     port.feedback = state;
     taskEXIT_CRITICAL();
 }

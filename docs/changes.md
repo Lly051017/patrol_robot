@@ -2,7 +2,21 @@
 
 比较基线 `234f4cc` 与本次交付工作区。下方按文件路径列出；未提交的源码和文档也是构建或交付所需文件，不能只导出 `git diff`。未暂存、提交或推送。
 
-## 运行日志增量
+## 四层重构增量（当前）
+
+- `adapt/Motion/`：新增麦克纳姆运动学、驱动命令/保护状态机和结构化事件队列；`adapt/IMU/` 集中传感器和积分；`adapt/Communication/` 只管理原始 UART/TCP 数据。
+- `algorithm/control/`：仅保留 PID；航向环改由接口传入原有测量值，不依赖 IMU 驱动。没有修改控制参数文件。
+- `interface/`：提供公共 Chassis、上位机传输、诊断日志及调度入口，组合两个底层模块但不处理应用协议。
+- `app/`：原两个常驻任务及连接流程，不定义 `main()`，不实现帧解析。`config/` 管理共享值类型、WiFi 配置和日志宏。
+- `user/` 全部内容不改，IAR 以原 `user/src/main.c` 为唯一入口，仍使用原中断代码。分层和 IAR 清单在临时目录验证，不在仓库保留检查脚本或恢复测试目录。
+
+## 文件合并
+
+- UART1 调试输出归入 `adapt/Communication/UART.c`，B9 指示灯和故障停机归入 `adapt/Motion/Motor.c`。
+- 可选上位机帧处理及 UART/TCP 收发封装归入 `interface/protocol/host_frames.c`，分别通过 `host_frames.h`、`host_io.h` 对外声明；日志单独放在 `interface/log/`。
+- 原启动、FreeRTOS 封装及声明归入 `interface/chassis/chassis.c/.h`，不改变算法、任务行为或 `user/src/main.c`。
+
+## 运行日志增量（历史）
 
 - `adapt/Communication/debug_config.h` 保留单行模式选择，增加等级、模块开关、周期和容量。`adapt/Communication/logger.c`、`logger.h` 集中管理启动缓存、事件与文本队列、格式化及统计，加入 `iar/program/rt1064.ewp`。
 - `user/src/main.c`、`adapt/IMU/imu_driver.c` 记录初始化；`application/App_FreeRTOS.c`、`App_FreeRTOS.h` 接入服务和诊断；`chassis/chassis.c` 在执行点记录运动目标与结果。
